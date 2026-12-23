@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -413,10 +414,10 @@ private fun SazumiHeader(
         }
         Row(
             Modifier.padding(top = 12.dp, bottom = 6.dp).horizontalScroll(rememberScrollState()),
-            Arrangement.spacedBy(20.dp)
+            Arrangement.spacedBy(8.dp)
         ) {
             SazumiFilter("All", sazumi_all.size, sazumi_filter == null) { sazumi_change(null) }
-            SazumiKind.entries.forEach {
+            SazumiKind.entries.filter { it in sazumi_counts || it == sazumi_filter }.forEach {
                 SazumiFilter(it.sazumi_many, sazumi_counts[it] ?: 0, sazumi_filter == it) { sazumi_change(it) }
             }
         }
@@ -425,20 +426,22 @@ private fun SazumiHeader(
 
 @Composable
 private fun SazumiFilter(sazumi_label: String, sazumi_count: Int, sazumi_active: Boolean, sazumi_click: () -> Unit) {
+    val sazumi_touch = remember { MutableInteractionSource() }
+    val sazumi_fill by animateColorAsState(if (sazumi_active) sazumi_white else sazumi_raised, label = "sazumi_fill")
+    val sazumi_ink by animateColorAsState(if (sazumi_active) sazumi_base else sazumi_white, label = "sazumi_ink")
     Row(
         Modifier
-            .height(48.dp)
-            .selectable(sazumi_active, role = Role.Tab, onClick = sazumi_click),
-        Arrangement.spacedBy(5.dp),
+            .sazumi_press(sazumi_touch)
+            .height(44.dp)
+            .clip(RoundedCornerShape(15.dp))
+            .background(sazumi_fill)
+            .selectable(sazumi_active, sazumi_touch, LocalIndication.current, role = Role.Tab, onClick = sazumi_click)
+            .padding(horizontal = 16.dp),
+        Arrangement.spacedBy(7.dp),
         Alignment.CenterVertically
     ) {
-        Text(
-            sazumi_label,
-            color = if (sazumi_active) sazumi_white else sazumi_muted,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium
-        )
-        Text("$sazumi_count", color = if (sazumi_active) sazumi_green else sazumi_muted, fontSize = 13.sp)
+        Text(sazumi_label, color = sazumi_ink, fontWeight = FontWeight.Medium)
+        Text("$sazumi_count", color = sazumi_ink.copy(alpha = 0.65f), fontSize = 13.sp)
     }
 }
 
@@ -583,38 +586,89 @@ private fun SazumiStep(sazumi_number: String, sazumi_text: String) {
 
 @Composable
 private fun SazumiAbout() {
-    Column(Modifier.padding(horizontal = 4.dp).widthIn(max = 520.dp)) {
-        Spacer(Modifier.height(24.dp))
-        Image(
-            painterResource(R.drawable.sazumi_mark),
-            null,
-            Modifier.size(112.dp)
-        )
-        Spacer(Modifier.height(28.dp))
-        Text("Mewora", color = sazumi_white, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(3.dp))
-        Text("Version ${BuildConfig.VERSION_NAME}", color = sazumi_muted, fontSize = 14.sp)
-        Spacer(Modifier.height(28.dp))
-        SazumiFact("Made by", "Viki")
-        SazumiFact("Published by", "PT Sazumi Cloud Inc.")
-        SazumiFact("How it works", "Watch a photo, video or voice status in WhatsApp first. It then shows up in Mewora, ready to download.")
-        SazumiFact("Saves to", "Pictures, Movies and Music, in a Mewora folder")
-        SazumiFact("Privacy", "Works offline. Mewora has no internet access and only reads the folder you allow.")
-        Spacer(Modifier.height(20.dp))
+    Column(Modifier.widthIn(max = 560.dp), Arrangement.spacedBy(10.dp)) {
+        Row(
+            Modifier.padding(start = 4.dp, top = 6.dp, bottom = 14.dp),
+            Arrangement.spacedBy(16.dp),
+            Alignment.CenterVertically
+        ) {
+            Image(painterResource(R.drawable.sazumi_mark), null, Modifier.size(76.dp))
+            Column {
+                Text("Mewora", color = sazumi_white, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(3.dp))
+                Text("Version ${BuildConfig.VERSION_NAME}", color = sazumi_muted, fontSize = 14.sp)
+            }
+        }
+        SazumiMaker()
+        SazumiPanel("How it works") {
+            SazumiStep("1", "Watch a photo, video or voice status in WhatsApp.")
+            SazumiStep("2", "Open Mewora. The status is already here.")
+            SazumiStep("3", "Tap Save to keep it in your gallery.")
+        }
+        SazumiPanel("Good to know") {
+            SazumiFact("Saved files", "Pictures, Movies and Music, in a Mewora folder")
+            SazumiFact("Privacy", "Mewora has no internet access and only reads the folder you allow")
+            SazumiFact("Reposting", "Ask the owner before you share their status")
+        }
         Text(
-            "Ask the owner before you repost their status. Mewora is not affiliated with WhatsApp or Meta.",
-            color = sazumi_muted,
-            fontSize = 13.sp,
-            lineHeight = 19.sp
+            "Not affiliated with WhatsApp or Meta.",
+            Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+            sazumi_muted,
+            13.sp
         )
     }
 }
 
 @Composable
+private fun SazumiMaker() {
+    val sazumi_context = LocalContext.current
+    val sazumi_touch = remember { MutableInteractionSource() }
+    Row(
+        Modifier
+            .sazumi_press(sazumi_touch, 0.97f)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(sazumi_white)
+            .clickable(
+                sazumi_touch,
+                LocalIndication.current,
+                onClickLabel = "Open sazu.me",
+                role = Role.Button
+            ) { sazumi_context.sazumi_web() }
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        Arrangement.spacedBy(14.dp),
+        Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Made by Viki", color = sazumi_base, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Text("PT Sazumi Cloud Inc.", color = sazumi_base.copy(alpha = 0.7f), fontSize = 14.sp)
+        }
+        Text("sazu.me", color = sazumi_base, fontWeight = FontWeight.Medium)
+        Icon(painterResource(R.drawable.sazumi_ic_out), null, Modifier.size(22.dp), sazumi_base)
+    }
+}
+
+@Composable
+private fun SazumiPanel(sazumi_title: String, sazumi_content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(sazumi_raised)
+            .padding(horizontal = 20.dp, vertical = 18.dp)
+    ) {
+        Text(sazumi_title, color = sazumi_white, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        sazumi_content()
+    }
+}
+
+@Composable
 private fun SazumiFact(sazumi_label: String, sazumi_value: String) {
-    Column(Modifier.padding(vertical = 10.dp)) {
+    Column(Modifier.padding(vertical = 8.dp)) {
         Text(sazumi_label, color = sazumi_muted, fontSize = 13.sp)
         Spacer(Modifier.height(3.dp))
-        Text(sazumi_value, color = sazumi_white, fontSize = 16.sp, lineHeight = 22.sp)
+        Text(sazumi_value, color = sazumi_white, lineHeight = 21.sp)
     }
 }

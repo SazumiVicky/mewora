@@ -2,6 +2,7 @@ package com.sazumi.mewora
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -183,4 +184,8 @@ fun Context.sazumi_share(sazumi_items: List<SazumiMedia>) {
 
 fun Context.sazumi_launch(sazumi_source: SazumiSource) {
     packageManager.getLaunchIntentForPackage(sazumi_source.sazumi_package)?.let { startActivity(it) }
+}
+
+fun Context.sazumi_web() {
+    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://sazu.me"))) }
 }

@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -57,6 +58,7 @@ private val sazumi_echo = listOf(1f, 0.34f, 0.24f, 0.17f, 0.12f, 0.08f, 0.05f)
 
 @Composable
 fun SazumiPicker(sazumi_model: SazumiModel) {
+    val sazumi_context = LocalContext.current
     val sazumi_backdrop = rememberGraphicsLayer()
     var sazumi_waiting by rememberSaveable { mutableStateOf(SazumiSource.Personal) }
     val sazumi_folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
@@ -162,7 +164,10 @@ fun SazumiPicker(sazumi_model: SazumiModel) {
                 }
                 Text(
                     "Made by Viki, PT Sazumi Cloud Inc.",
-                    Modifier.padding(start = 4.dp, top = 8.dp),
+                    Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClickLabel = "Open sazu.me", role = Role.Button) { sazumi_context.sazumi_web() }
+                        .padding(horizontal = 4.dp, vertical = 14.dp),
                     sazumi_muted,
                     13.sp
                 )
