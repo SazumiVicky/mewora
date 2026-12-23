@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,7 +70,7 @@ fun SazumiPicker(sazumi_model: SazumiModel) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val sazumi_wide = maxWidth > maxHeight && maxWidth >= 560.dp
-        val sazumi_width = if (sazumi_wide) maxWidth * 0.4f else min(maxWidth - 48.dp, 420.dp)
+        val sazumi_side = min(min(maxWidth, maxHeight) * 0.48f, 240.dp)
         val sazumi_limit = maxHeight * if (sazumi_wide) 0.94f else 0.86f
 
         Column(
@@ -84,7 +82,7 @@ fun SazumiPicker(sazumi_model: SazumiModel) {
                 .statusBarsPadding()
                 .padding(start = 24.dp, top = 40.dp)
                 .wrapContentHeight(Alignment.Top, unbounded = true),
-            Arrangement.spacedBy(26.dp)
+            Arrangement.spacedBy(8.dp)
         ) {
             sazumi_echo.forEachIndexed { sazumi_index, sazumi_alpha ->
                 Image(
@@ -94,10 +92,9 @@ fun SazumiPicker(sazumi_model: SazumiModel) {
                         .graphicsLayer {
                             val sazumi_shown = sazumi_part(sazumi_index * 0.07f)
                             alpha = sazumi_shown
-                            translationX = (sazumi_shown - 1f) * 140.dp.toPx()
+                            translationX = (sazumi_shown - 1f) * 140.dp.toPx() + sazumi_index * sazumi_side.toPx() * 0.4f
                         }
-                        .width(sazumi_width)
-                        .aspectRatio(57.5f / 24f),
+                        .size(sazumi_side),
                     alpha = sazumi_alpha
                 )
             }

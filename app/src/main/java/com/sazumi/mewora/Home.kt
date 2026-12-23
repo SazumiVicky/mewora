@@ -588,7 +588,7 @@ private fun SazumiAbout() {
         Image(
             painterResource(R.drawable.sazumi_mark),
             null,
-            Modifier.width(156.dp).aspectRatio(57.5f / 24f)
+            Modifier.size(112.dp)
         )
         Spacer(Modifier.height(28.dp))
         Text("Mewora", color = sazumi_white, fontSize = 28.sp, fontWeight = FontWeight.Bold)
