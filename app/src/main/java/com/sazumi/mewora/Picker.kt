@@ -2,9 +2,15 @@ package com.sazumi.mewora
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -15,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -26,8 +33,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,13 +44,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 
 private val sazumi_echo = listOf(1f, 0.34f, 0.24f, 0.17f, 0.12f, 0.08f, 0.05f)
 
@@ -53,9 +65,15 @@ fun SazumiPicker(sazumi_model: SazumiModel) {
         if (it != null) sazumi_model.sazumi_grant(sazumi_waiting, it)
     }
 
+    val sazumi_enter = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { sazumi_enter.animateTo(1f, tween(950, easing = LinearEasing)) }
+    fun sazumi_part(sazumi_delay: Float) =
+        EaseOutCubic.transform(((sazumi_enter.value - sazumi_delay) / 0.55f).coerceIn(0f, 1f))
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val sazumi_width = min(maxWidth - 48.dp, 420.dp)
-        val sazumi_limit = maxHeight * 0.86f
+        val sazumi_wide = maxWidth > maxHeight && maxWidth >= 560.dp
+        val sazumi_width = if (sazumi_wide) maxWidth * 0.4f else min(maxWidth - 48.dp, 420.dp)
+        val sazumi_limit = maxHeight * if (sazumi_wide) 0.94f else 0.86f
 
         Column(
             Modifier
@@ -72,15 +90,27 @@ fun SazumiPicker(sazumi_model: SazumiModel) {
                 Image(
                     painterResource(R.drawable.sazumi_mark),
                     if (sazumi_index == 0) "Mewora" else null,
-                    Modifier.width(sazumi_width).aspectRatio(57.5f / 24f),
+                    Modifier
+                        .graphicsLayer {
+                            val sazumi_shown = sazumi_part(sazumi_index * 0.07f)
+                            alpha = sazumi_shown
+                            translationX = (sazumi_shown - 1f) * 140.dp.toPx()
+                        }
+                        .width(sazumi_width)
+                        .aspectRatio(57.5f / 24f),
                     alpha = sazumi_alpha
                 )
             }
         }
 
         SazumiGlass(
-            Modifier.align(Alignment.BottomCenter).heightIn(max = sazumi_limit),
-            sazumi_backdrop
+            Modifier
+                .align(if (sazumi_wide) Alignment.BottomEnd else Alignment.BottomCenter)
+                .then(if (sazumi_wide) Modifier.padding(end = 24.dp).fillMaxWidth(0.52f) else Modifier)
+                .heightIn(max = sazumi_limit)
+                .offset { IntOffset(0, ((1f - sazumi_part(0.15f)) * 460.dp.toPx()).roundToInt()) },
+            sazumi_backdrop,
+            { sazumi_enter.value }
         ) {
             Column(
                 Modifier
@@ -96,7 +126,7 @@ fun SazumiPicker(sazumi_model: SazumiModel) {
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Mewora opens its status folder for you. The first time, tap Use this folder and then Allow.",
+                    "Watch a photo, video or voice status in WhatsApp first. It then shows up here, ready to download.",
                     Modifier.padding(horizontal = 4.dp),
                     sazumi_muted,
                     lineHeight = 21.sp
@@ -124,6 +154,15 @@ fun SazumiPicker(sazumi_model: SazumiModel) {
                     }
                     Spacer(Modifier.height(10.dp))
                 }
+                if (sazumi_model.sazumi_linked.isEmpty()) {
+                    Text(
+                        "To connect, tap Use this folder and then Allow. You only do this once.",
+                        Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                        sazumi_muted,
+                        13.sp,
+                        lineHeight = 19.sp
+                    )
+                }
                 Text(
                     "Made by Viki, PT Sazumi Cloud Inc.",
                     Modifier.padding(start = 4.dp, top = 8.dp),
@@ -143,13 +182,15 @@ private fun SazumiChoice(
     sazumi_enabled: Boolean,
     sazumi_click: () -> Unit
 ) {
+    val sazumi_touch = remember { MutableInteractionSource() }
     Row(
         Modifier
+            .sazumi_press(sazumi_touch, 0.97f)
             .fillMaxWidth()
             .heightIn(min = 72.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(Color.White.copy(alpha = if (sazumi_enabled) 0.09f else 0.04f))
-            .clickable(sazumi_enabled, role = Role.Button, onClick = sazumi_click)
+            .clickable(sazumi_touch, LocalIndication.current, sazumi_enabled, role = Role.Button, onClick = sazumi_click)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

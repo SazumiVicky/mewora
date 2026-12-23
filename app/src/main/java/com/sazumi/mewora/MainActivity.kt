@@ -8,9 +8,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -34,7 +37,24 @@ class MainActivity : ComponentActivity() {
                     ) { sazumi_source ->
                         if (sazumi_source == null) SazumiPicker(sazumi_model) else SazumiHome(sazumi_model, sazumi_source)
                     }
-                    sazumi_model.sazumi_preview?.let { SazumiViewer(sazumi_model, it) }
+                    AnimatedContent(
+                        sazumi_model.sazumi_preview,
+                        Modifier.fillMaxSize(),
+                        transitionSpec = {
+                            (fadeIn(tween(200)) + scaleIn(tween(280), 0.9f)) togetherWith
+                                (fadeOut(tween(180)) + scaleOut(tween(220), 0.92f))
+                        },
+                        label = "sazumi_preview"
+                    ) { sazumi_preview ->
+                        if (sazumi_preview != null) {
+                            SazumiViewer(
+                                sazumi_model,
+                                sazumi_preview,
+                                transition.targetState == EnterExitState.Visible,
+                                transition.currentState == EnterExitState.Visible
+                            )
+                        }
+                    }
                 }
             }
         }

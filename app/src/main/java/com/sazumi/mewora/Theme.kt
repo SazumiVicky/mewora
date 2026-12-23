@@ -3,8 +3,16 @@ package com.sazumi.mewora
 import android.content.Context
 import android.content.Intent
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -20,10 +28,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -78,6 +89,20 @@ fun SazumiTheme(sazumi_content: @Composable () -> Unit) =
     MaterialTheme(colorScheme = sazumi_colors, typography = sazumi_type, content = sazumi_content)
 
 @Composable
+fun Modifier.sazumi_press(sazumi_touch: InteractionSource, sazumi_depth: Float = 0.94f): Modifier {
+    val sazumi_pressed by sazumi_touch.collectIsPressedAsState()
+    val sazumi_scale by animateFloatAsState(
+        if (sazumi_pressed) sazumi_depth else 1f,
+        spring(dampingRatio = 0.55f, stiffness = 500f),
+        label = "sazumi_press"
+    )
+    return graphicsLayer {
+        scaleX = sazumi_scale
+        scaleY = sazumi_scale
+    }
+}
+
+@Composable
 fun SazumiIconButton(
     @DrawableRes sazumi_icon: Int,
     sazumi_label: String,
@@ -85,12 +110,15 @@ fun SazumiIconButton(
     sazumi_tint: Color = sazumi_white,
     sazumi_click: () -> Unit
 ) {
+    val sazumi_touch = remember { MutableInteractionSource() }
     Box(
-        sazumi_modifier
+        Modifier
+            .sazumi_press(sazumi_touch, 0.88f)
+            .then(sazumi_modifier)
             .size(48.dp)
             .clip(RoundedCornerShape(15.dp))
             .background(Color.White.copy(alpha = 0.08f))
-            .clickable(role = Role.Button, onClick = sazumi_click),
+            .clickable(sazumi_touch, LocalIndication.current, role = Role.Button, onClick = sazumi_click),
         Alignment.Center
     ) {
         Icon(painterResource(sazumi_icon), sazumi_label, Modifier.size(21.dp), sazumi_tint)
@@ -105,13 +133,21 @@ fun SazumiButton(
     sazumi_enabled: Boolean = true,
     sazumi_click: () -> Unit
 ) {
-    val sazumi_ink = if (sazumi_enabled) sazumi_base else sazumi_muted
+    val sazumi_touch = remember { MutableInteractionSource() }
+    val sazumi_ink by animateColorAsState(if (sazumi_enabled) sazumi_base else sazumi_muted, label = "sazumi_ink")
+    val sazumi_fill by animateColorAsState(
+        if (sazumi_enabled) sazumi_white else Color.White.copy(alpha = 0.08f),
+        label = "sazumi_fill"
+    )
     Row(
-        sazumi_modifier
+        Modifier
+            .sazumi_press(sazumi_touch)
+            .then(sazumi_modifier)
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(15.dp))
-            .background(if (sazumi_enabled) sazumi_white else Color.White.copy(alpha = 0.08f))
-            .clickable(sazumi_enabled, role = Role.Button, onClick = sazumi_click)
+            .background(sazumi_fill)
+            .clickable(sazumi_touch, LocalIndication.current, sazumi_enabled, role = Role.Button, onClick = sazumi_click)
+            .animateContentSize()
             .padding(horizontal = 20.dp),
         Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
         Alignment.CenterVertically

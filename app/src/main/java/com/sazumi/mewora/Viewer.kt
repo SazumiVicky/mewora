@@ -7,6 +7,8 @@ import android.widget.FrameLayout
 import android.widget.VideoView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -42,6 +44,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,7 +61,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlin.math.abs
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private class SazumiPlayback {
     var sazumi_video by mutableStateOf<VideoView?>(null)
@@ -86,7 +91,12 @@ private class SazumiPlayback {
 }
 
 @Composable
-fun SazumiViewer(sazumi_model: SazumiModel, sazumi_preview: SazumiPreview) {
+fun SazumiViewer(
+    sazumi_model: SazumiModel,
+    sazumi_preview: SazumiPreview,
+    sazumi_open: Boolean,
+    sazumi_settled: Boolean
+) {
     val sazumi_context = LocalContext.current
     val sazumi_items = sazumi_preview.sazumi_items
     val sazumi_pager = rememberPagerState(sazumi_preview.sazumi_index) { sazumi_items.size }
@@ -96,7 +106,7 @@ fun SazumiViewer(sazumi_model: SazumiModel, sazumi_preview: SazumiPreview) {
     var sazumi_asking by remember { mutableStateOf(false) }
     val sazumi_media = sazumi_items[sazumi_pager.currentPage]
 
-    BackHandler { sazumi_model.sazumi_preview = null }
+    BackHandler(sazumi_open) { sazumi_model.sazumi_preview = null }
 
     LaunchedEffect(sazumi_playback.sazumi_video) {
         while (sazumi_playback.sazumi_video != null) {
@@ -113,15 +123,24 @@ fun SazumiViewer(sazumi_model: SazumiModel, sazumi_preview: SazumiPreview) {
             userScrollEnabled = !sazumi_zoomed
         ) { sazumi_page ->
             val sazumi_item = sazumi_items[sazumi_page]
-            if (sazumi_item.sazumi_kind == SazumiKind.Photo) {
-                SazumiPhoto(sazumi_item, { sazumi_zoomed = it }) { sazumi_bare = !sazumi_bare }
-            } else {
-                SazumiPlayer(
-                    sazumi_item,
-                    sazumi_page == sazumi_pager.settledPage,
-                    sazumi_playback,
-                    { sazumi_model.sazumi_toast("This file can't be played") }
-                ) { sazumi_bare = !sazumi_bare }
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    val sazumi_far = abs(sazumi_pager.currentPage - sazumi_page + sazumi_pager.currentPageOffsetFraction)
+                    val sazumi_scale = 1f - 0.12f * sazumi_far.coerceAtMost(1f)
+                    scaleX = sazumi_scale
+                    scaleY = sazumi_scale
+                }
+            ) {
+                if (sazumi_item.sazumi_kind == SazumiKind.Photo) {
+                    SazumiPhoto(sazumi_item, { sazumi_zoomed = it }) { sazumi_bare = !sazumi_bare }
+                } else {
+                    SazumiPlayer(
+                        sazumi_item,
+                        sazumi_open && sazumi_settled && sazumi_page == sazumi_pager.settledPage,
+                        sazumi_playback,
+                        { sazumi_model.sazumi_toast("This file can't be played") }
+                    ) { sazumi_bare = !sazumi_bare }
+                }
             }
         }
 
@@ -219,6 +238,7 @@ private fun SazumiPhoto(sazumi_media: SazumiMedia, sazumi_zoom: (Boolean) -> Uni
     var sazumi_scale by remember { mutableFloatStateOf(1f) }
     var sazumi_offset by remember { mutableStateOf(Offset.Zero) }
     var sazumi_bounds by remember { mutableStateOf(IntSize.Zero) }
+    val sazumi_scope = rememberCoroutineScope()
 
     fun sazumi_apply(sazumi_next: Float, sazumi_move: Offset) {
         sazumi_scale = sazumi_next.coerceIn(1f, 5f)
@@ -241,7 +261,14 @@ private fun SazumiPhoto(sazumi_media: SazumiMedia, sazumi_zoom: (Boolean) -> Uni
             .onSizeChanged { sazumi_bounds = it }
             .pointerInput(Unit) {
                 detectTapGestures(
-                    onDoubleTap = { sazumi_apply(if (sazumi_scale > 1f) 1f else 2.5f, Offset.Zero) },
+                    onDoubleTap = {
+                        val sazumi_goal = if (sazumi_scale > 1f) 1f else 2.5f
+                        sazumi_scope.launch {
+                            animate(sazumi_scale, sazumi_goal, animationSpec = tween(260)) { sazumi_value, _ ->
+                                sazumi_apply(sazumi_value, sazumi_offset)
+                            }
+                        }
+                    },
                     onTap = { sazumi_tap() }
                 )
             }

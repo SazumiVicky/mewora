@@ -15,10 +15,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
@@ -38,6 +43,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.collectLatest
 
 private val sazumi_shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)
 
@@ -58,7 +64,7 @@ fun Modifier.sazumi_record(sazumi_layer: GraphicsLayer) = drawWithContent {
 fun SazumiGlass(
     sazumi_modifier: Modifier = Modifier,
     sazumi_backdrop: GraphicsLayer? = null,
-    sazumi_watch: () -> Unit = {},
+    sazumi_watch: () -> Any? = { null },
     sazumi_content: @Composable ColumnScope.() -> Unit
 ) {
     val sazumi_density = LocalDensity.current
@@ -72,6 +78,19 @@ fun SazumiGlass(
     }
     val sazumi_blurred = sazumi_backdrop != null && sazumi_effect != null
     var sazumi_origin by remember { mutableStateOf(Offset.Zero) }
+    var sazumi_frame by remember { mutableLongStateOf(0L) }
+    val sazumi_latest by rememberUpdatedState(sazumi_watch)
+
+    if (sazumi_blurred) {
+        LaunchedEffect(Unit) {
+            snapshotFlow { sazumi_latest() }.collectLatest {
+                val sazumi_begin = withFrameNanos { it }
+                do {
+                    sazumi_frame = withFrameNanos { it }
+                } while (sazumi_frame - sazumi_begin < 700_000_000L)
+            }
+        }
+    }
 
     Column(
         sazumi_modifier
@@ -93,7 +112,8 @@ fun SazumiGlass(
                 val sazumi_outline = sazumi_shape.createOutline(size, layoutDirection, this)
                 val sazumi_stroke = Stroke(2.dp.toPx())
                 onDrawBehind {
-                    sazumi_watch()
+                    sazumi_latest()
+                    sazumi_frame
                     if (sazumi_backdrop != null && sazumi_effect != null) {
                         sazumi_layer.clip = true
                         sazumi_layer.renderEffect = sazumi_effect
